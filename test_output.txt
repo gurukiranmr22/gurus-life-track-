@@ -1,0 +1,23 @@
+Python 3.12.14 | Flask 3.1.3 | Werkzeug 3.1.9 | SQLite 3.53.1
+test_01_guest_home_and_today_redirect (__main__.LifeTrackTests.test_01_guest_home_and_today_redirect) ... ok
+test_02_signup_login_and_logout (__main__.LifeTrackTests.test_02_signup_login_and_logout) ... ok
+test_03_profile_requires_token_and_current_password (__main__.LifeTrackTests.test_03_profile_requires_token_and_current_password) ... ok
+test_04_due_list_and_next_task_minute_boundary (__main__.LifeTrackTests.test_04_due_list_and_next_task_minute_boundary) ... ok
+test_05_daily_completion_duplicate_undo_and_reset (__main__.LifeTrackTests.test_05_daily_completion_duplicate_undo_and_reset) ... ok
+test_06_weekly_review_returns_next_monday (__main__.LifeTrackTests.test_06_weekly_review_returns_next_monday) ... ok
+test_07_rescheduling_keeps_completion_and_deletion_cascades (__main__.LifeTrackTests.test_07_rescheduling_keeps_completion_and_deletion_cascades) ... ok
+test_08_duplicate_email_and_private_edit_view (__main__.LifeTrackTests.test_08_duplicate_email_and_private_edit_view) ... ok
+test_09_blank_title_is_rejected (__main__.LifeTrackTests.test_09_blank_title_is_rejected) ... ok
+test_10_overdue_intention_has_original_date_and_stays_out_of_next_and_progress (__main__.LifeTrackTests.test_10_overdue_intention_has_original_date_and_stays_out_of_next_and_progress) ... ok
+test_11_overdue_completion_is_saved_once_and_item_disappears (__main__.LifeTrackTests.test_11_overdue_completion_is_saved_once_and_item_disappears) ... ok
+test_12_overdue_intention_rejects_stale_form (__main__.LifeTrackTests.test_12_overdue_intention_rejects_stale_form) ... ok
+test_13_overdue_intention_is_private (__main__.LifeTrackTests.test_13_overdue_intention_is_private) ... ok
+test_14_only_unfinished_past_one_off_tasks_are_overdue (__main__.LifeTrackTests.test_14_only_unfinished_past_one_off_tasks_are_overdue) ... ok
+test_15_goal_edit_updates_linked_intention_display (__main__.LifeTrackTests.test_15_goal_edit_updates_linked_intention_display) ... ok
+test_16_intentions_require_a_goal_owned_by_the_current_user (__main__.LifeTrackTests.test_16_intentions_require_a_goal_owned_by_the_current_user) ... ok
+test_17_old_database_keeps_tasks_and_completions_after_upgrade (__main__.LifeTrackTests.test_17_old_database_keeps_tasks_and_completions_after_upgrade) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 2.362s
+
+OK

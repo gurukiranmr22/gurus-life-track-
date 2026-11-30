@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page }} · LifeTrack</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+{% macro csrf() %}
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+{% endmacro %}
+
+{% macro completion_card(task, day, overdue=false) %}
+  <article class="card row">
+    <div>
+      <strong class="{{ 'done' if task.done }}">{{ task.title }}</strong>
+      <p class="muted">{% if overdue %}Due {{ task.starts }} at {% endif %}{{ task.at }}</p>
+      {% if task.goal_title %}<p class="muted">Goal · {{ task.goal_title }}</p>{% endif %}
+    </div>
+    <form method="post" action="/tasks/{{ task.id }}/complete">
+      {{ csrf() }}
+      <input type="hidden" name="day" value="{{ day.isoformat() }}">
+      <button name="done" value="{{ 'no' if task.done else 'yes' }}" aria-label="{{ 'Undo completion for' if task.done else 'Complete' }} {{ task.title }}">{{ 'Undo' if task.done else 'Mark done' }}</button>
+    </form>
+  </article>
+{% endmacro %}
+
+{% macro remove(path, label) %}
+  <form method="post" action="{{ path }}" data-confirm="{{ label }}?">
+    {{ csrf() }}
+    <button class="quiet danger" aria-label="{{ label }}">Delete</button>
+  </form>
+{% endmacro %}
+
+<header>
+  <nav aria-label="Main navigation">
+    <a class="brand" href="/">LifeTrack<span>.</span></a>
+    <div class="links">
+      {% if g.user %}
+        <a href="/today"{% if page == 'Today' %} aria-current="page"{% endif %}>Today</a>
+        <a href="/goals"{% if page == 'Goals' %} aria-current="page"{% endif %}>Goals</a>
+        <a href="/tasks?view=habits"{% if page == 'Habits' %} aria-current="page"{% endif %}>Habits</a>
+        <a href="/tasks?view=intentions"{% if page == 'Intentions' %} aria-current="page"{% endif %}>Intentions</a>
+        <a href="/profile"{% if page == 'Profile' %} aria-current="page"{% endif %}>Profile</a>
+        <form method="post" action="/logout">
+          {{ csrf() }}
+          <button class="quiet">Log out</button>
+        </form>
+      {% else %}
+        <a href="/login">Log in</a>
+        <a class="button" href="/signup">Sign up</a>
+      {% endif %}
+    </div>
+  </nav>
+</header>
+
+<main>
+  {% for message in get_flashed_messages() %}
+    <p class="notice" role="status">{{ message }}</p>
+  {% endfor %}
+
+  {% if page == 'Home' %}
+    <section class="hero">
+      <h1>Make time for what matters</h1>
+      <p>Set long-term goals, link one-off intentions to them, and keep track of repeating habits, see what's due today, and tick things off as you go.</p>
+      <a class="button" href="{{ '/today' if g.user else '/signup' }}">
+        {{ 'Open my planner' if g.user else 'Create an account' }}
+      </a>
+    </section>
+  {% elif page != 'Today' %}
+    <h1>{{ page }}</h1>
+  {% endif %}
+
+  {% if mode is defined %}
+    <form class="card stack account" method="post">
+      {{ csrf() }}
+      {% if mode != 'login' %}
+        <label>
+          Name
+          <input name="name" maxlength="60" required autocomplete="name" value="{{ request.form.get('name', g.user.name if mode == 'profile' else '') }}">
+        </label>
+      {% endif %}
+      <label>
+        Email
+        <input type="email" name="email" maxlength="254" required autocomplete="username" value="{{ request.form.get('email', g.user.email if mode == 'profile' else '') }}">
+      </label>
+
+      {% if mode == 'profile' %}
+        <fieldset class="stack password-fields">
+          <legend>Password</legend>
+          <p class="muted">Enter your current password to save changes. Add a new password below if you want to change it.</p>
+          <label>
+            Current password
+            <input type="password" name="current_password" required maxlength="128" autocomplete="current-password">
+          </label>
+          <label>
+            New password (optional)
+            <input type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password">
+          </label>
+        </fieldset>
+      {% else %}
+        <label>
+          Password
+          <input type="password" name="password" maxlength="128" required autocomplete="{{ 'current-password' if mode == 'login' else 'new-password' }}" {% if mode == 'signup' %}minlength="8"{% endif %}>
+        </label>
+      {% endif %}
+
+      <button>{{ 'Save changes' if mode == 'profile' else page }}</button>
+      {% if mode == 'login' %}<a href="/signup">Create an account</a>{% endif %}
+      {% if mode == 'signup' %}<a href="/login">Already have an account? Log in</a>{% endif %}
+    </form>
+
+  {% elif page == 'Today' %}
+    <section class="today-banner" aria-labelledby="today-title">
+      <div>
+        <p class="today-date"><time datetime="{{ day.isoformat() }}">{{ day.strftime('%A, %d %B %Y') }}</time></p>
+        <h1 id="today-title">Today</h1>
+        <p class="today-quote">“Small steps add up when you stick with them.”</p>
+      </div>
+      <div class="today-progress">
+        <p><strong>{{ finished }} of {{ due|length }}</strong> completed</p>
+        <progress value="{{ finished }}" max="{{ due|length or 1 }}" aria-label="Today's completed tasks"></progress>
+      </div>
+    </section>
+
+    <section class="next">
+      <h2>Next scheduled task</h2>
+      {% if next_task %}
+        <strong>{{ next_task[3].title }}</strong>
+        <p>{{ next_task[0].strftime('%a, %d %b') }} at {{ next_task[1] }}</p>
+      {% else %}
+        <p>Nothing else on the schedule.</p>
+      {% endif %}
+    </section>
+
+    <div class="today-columns">
+      {% for key, heading, description in [
+        ('habits', 'Habits', 'Things you do regularly, like five push-ups every morning.'),
+        ('intentions', 'Intentions', 'One-off tasks you plan to do, like booking a gym induction.')
+      ] %}
+        <section class="today-panel stack" aria-labelledby="{{ key }}-title">
+          <div class="heading">
+            <h2 id="{{ key }}-title">{{ heading }}</h2>
+            <a href="/tasks?view={{ key }}">{{ 'Add habit' if key == 'habits' else 'Add intention' }}</a>
+          </div>
+          <p class="muted">{{ description }}</p>
+
+          {% for task in due if (task.kind == 'once') == (key == 'intentions') %}
+            {{ completion_card(task, day) }}
+          {% else %}
+            <p class="empty-state">Nothing scheduled for {{ key }} today.</p>
+          {% endfor %}
+          {% if key == 'intentions' and overdue %}
+            <div class="stack" aria-labelledby="overdue-title">
+              <h3 id="overdue-title">Overdue intentions</h3>
+              {% for task in overdue %}
+                {{ completion_card(task, day, overdue=true) }}
+              {% endfor %}
+            </div>
+          {% endif %}
+        </section>
+      {% endfor %}
+    </div>
+
+  {% elif page == 'Goals' %}
+    <div class="columns">
+      <form class="card stack" method="post" action="{{ url_for('goals', goal_id=goal.id if goal else None) }}">
+        {{ csrf() }}
+        <h2>{{ 'Edit goal' if goal else 'Add a long-term goal' }}</h2>
+        <label>
+          Goal name
+          <input name="title" maxlength="100" required value="{{ request.form.get('title', goal.title if goal else '') }}">
+        </label>
+        <label>
+          Details (optional)
+          <textarea name="details" maxlength="500" rows="4">{{ request.form.get('details', goal.details if goal else '') }}</textarea>
+        </label>
+        <button type="submit">Save goal</button>
+        {% if goal %}<a href="{{ url_for('goals') }}">Cancel</a>{% endif %}
+      </form>
+      <section class="stack">
+        <h2>Your goals</h2>
+        {% for entry in goals %}
+          <article class="card">
+            <h3>{{ entry.title }}</h3>
+            {% if entry.details %}<p class="muted">{{ entry.details }}</p>{% endif %}
+            <a href="{{ url_for('goals', goal_id=entry.id) }}" aria-label="Edit {{ entry.title }}">Edit</a>
+          </article>
+        {% else %}
+          <p class="muted">Add a goal to start linking intentions to it.</p>
+        {% endfor %}
+      </section>
+    </div>
+
+  {% elif page in ['Habits', 'Intentions'] %}
+    {% set intentional = view == 'intentions' %}
+    {% set noun = 'intention' if intentional else 'habit' %}
+    <p class="page-intro muted">
+      {{ 'One-off tasks you plan to do, like booking a gym induction.' if intentional else 'Things you do regularly, like five push-ups every morning.' }}
+    </p>
+
+    <div class="columns">
+      <form class="card stack" method="post" action="{{ url_for('tasks', item_id=item.id if item else None, view=view) }}">
+        {{ csrf() }}
+        <h2>{{ ('Edit ' if item else 'Add ') ~ ('an ' if intentional and not item else 'a ' if not item else '') ~ noun }}</h2>
+        <label>
+          {{ noun|capitalize }} name
+          <input name="title" maxlength="100" required value="{{ request.form.get('title', item.title if item else '') }}">
+        </label>
+
+        {% if intentional %}
+          <input type="hidden" name="kind" value="once">
+          {% set selected_goal = request.form.get('goal_id', item.goal_id if item else '')|string %}
+          <label>
+            Long-term goal
+            <select name="goal_id" required>
+              <option value="">Choose a goal</option>
+              {% for goal in goals %}
+                <option value="{{ goal.id }}"{% if selected_goal == goal.id|string %} selected{% endif %}>{{ goal.title }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          {% if not goals %}
+            <p class="muted"><a href="{{ url_for('goals') }}">Create a goal</a> before saving this intention.</p>
+          {% endif %}
+        {% else %}
+          {% set chosen = request.form.get('kind', item.kind if item else 'daily') %}
+          <label>
+            Repeat
+            <select name="kind">
+              <option value="daily" {{ 'selected' if chosen == 'daily' }}>Every day</option>
+              <option value="weekly" {{ 'selected' if chosen == 'weekly' }}>Every week</option>
+            </select>
+          </label>
+        {% endif %}
+
+        <div class="dates">
+          <label>
+            {{ 'Date' if intentional else 'Start date' }}
+            <input type="date" name="starts" required value="{{ request.form.get('starts', item.starts if item else today) }}">
+          </label>
+          <label>
+            Time (UK)
+            <input type="time" name="at" required value="{{ request.form.get('at', item.at if item else '09:00') }}">
+          </label>
+        </div>
+
+        {% if not intentional %}
+          <p class="muted" id="schedule-preview" aria-live="polite">The start date sets which weekday a weekly habit runs on.</p>
+        {% endif %}
+        <button type="submit"{% if intentional and not goals %} disabled{% endif %}>Save {{ noun }}</button>
+        {% if item %}<a href="/tasks?view={{ view }}">Cancel</a>{% endif %}
+      </form>
+
+      <section class="stack">
+        <h2>Your {{ view }}</h2>
+        {% for task in items %}
+          <article class="card">
+            <h3>{{ task.title }}</h3>
+            <p class="muted">
+              {{ {'once': 'Intention', 'daily': 'Daily habit', 'weekly': 'Weekly habit'}[task.kind] }}
+              · {{ task.at }} · {{ task.starts }}
+            </p>
+            {% if intentional %}
+              <p class="muted">{{ 'Goal · ' ~ task.goal_title if task.goal_title else 'Choose a goal when editing this intention.' }}</p>
+            {% endif %}
+            <div class="actions">
+              <a href="/tasks/{{ task.id }}">Edit</a>
+              {{ remove('/tasks/' ~ task.id ~ '/delete', 'Delete ' ~ task.title) }}
+            </div>
+          </article>
+        {% else %}
+          <p class="muted">Add {{ "an intention" if intentional else "a habit" }} to get started.</p>
+        {% endfor %}
+      </section>
+    </div>
+  {% endif %}
+</main>
+</body>
+</html>
